@@ -424,6 +424,12 @@ function drawBoard() {
     ctx.strokeRect(trayLeft, MARGIN, TRAY_W - 5, H - MARGIN * 2);
   }
 
+const INITIAL_PREVIEW_BOARD = {
+  points: [-2, 0, 0, 0, 0, 5, 0, 3, 0, 0, 0, -5, 5, 0, 0, 0, -3, 0, -5, 0, 0, 0, 0, 2],
+  bar: [0, 0],
+  borne_off: [0, 0],
+};
+
   const activeFrame = reviewState ? reviewState.analysis.frames[reviewState.frameIndex] : null;
   const activeTurn = activeFrame ? activeFrame.board.turn : gameState ? gameState.turn : "white";
   const activeIsOver = activeFrame ? activeFrame.is_final : gameState ? gameState.is_over : false;
@@ -433,12 +439,7 @@ function drawBoard() {
     ? activeFrame.board
     : gameState
     ? computePreviewBoard(gameState, pendingSteps)
-    : null;
-
-  if (!preview) {
-    ctx.restore();
-    return;
-  }
+    : INITIAL_PREVIEW_BOARD;
 
   // Checkers on points
   for (let idx = 0; idx < 24; idx++) {
@@ -1296,28 +1297,33 @@ window.addEventListener("resize", drawBoard);
 // ==================== Bootstrap WASM + Weights + Service Worker ====================
 async function bootstrap() {
   syncSettingsUI();
+  // Draw the starting board immediately (<50ms) while WASM + weights load in parallel
+  document.getElementById("turnChip").textContent = "Chargement...";
+  document.getElementById("rollBtn").disabled = true;
+  drawBoard();
+
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("./sw.js").catch(() => {});
   }
   const statusEl = document.getElementById("wasmStatus");
   try {
-    await initWasm();
+    const [, weightsBuf] = await Promise.all([
+      initWasm(),
+      fetch("./assets/td_best.bin")
+        .then((r) => (r.ok ? r.arrayBuffer().then((b) => new Uint8Array(b)) : null))
+        .catch(() => null),
+    ]);
     engine = new WasmEngine();
-    try {
-      const resp = await fetch("./assets/td_best.bin");
-      if (resp.ok) {
-        const buf = new Uint8Array(await resp.arrayBuffer());
-        engine.load_weights(buf);
-        statusEl.textContent = `Moteur WASM + IA TD-Gammon chargés (${(buf.length / 1024).toFixed(0)} Ko, 100% hors-ligne).`;
-      } else {
-        statusEl.textContent = "Moteur WASM prêt (poids TD-Gammon absents, repli sur Heuristique).";
-      }
-    } catch {
+    if (weightsBuf) {
+      engine.load_weights(weightsBuf);
+      statusEl.textContent = `Moteur WASM + IA TD-Gammon chargés (${(weightsBuf.length / 1024).toFixed(0)} Ko, 100% hors-ligne).`;
+    } else {
       statusEl.textContent = "Moteur WASM prêt (mode Heuristique).";
     }
     startNewGame();
   } catch (err) {
     statusEl.textContent = `Erreur WASM: ${err}`;
+    document.getElementById("turnChip").textContent = "Erreur";
   }
 }
 

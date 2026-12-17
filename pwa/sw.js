@@ -1,4 +1,4 @@
-const CACHE_NAME = "backgammon-ai-pwa-v2";
+const CACHE_NAME = "backgammon-ai-pwa-v3";
 const ASSETS = [
   "./",
   "./index.html",

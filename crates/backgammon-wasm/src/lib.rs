@@ -193,11 +193,12 @@ fn grade_loss(loss: f32) -> (&'static str, &'static str) {
     }
 }
 
-fn is_closed_out(board: &Board) -> bool {
-    match board.turn {
-        Player::White => board.bar[0] > 0 && board.points[18..24].iter().all(|&c| c <= -2),
-        Player::Black => board.bar[1] > 0 && board.points[0..6].iter().all(|&c| c >= 2),
-    }
+fn has_no_legal_move_for_any_dice(board: &Board) -> bool {
+    // Checking doubles [d, d] for d in 1..=6 covers every possible single-die distance (1..=6).
+    (1..=6).all(|d| {
+        let turns = generate_legal_turns(board, [d, d]);
+        turns.len() == 1 && turns[0].moves.is_empty()
+    })
 }
 
 #[wasm_bindgen]
@@ -693,14 +694,12 @@ impl WasmEngine {
             return;
         }
         let b = self.game.board;
-        if !is_closed_out(&b) {
+        if !has_no_legal_move_for_any_dice(&b) {
             return;
         }
-        let opp_closed = match b.turn {
-            Player::White => b.bar[1] > 0 && b.points[0..6].iter().all(|&c| c >= 2),
-            Player::Black => b.bar[0] > 0 && b.points[18..24].iter().all(|&c| c <= -2),
-        };
-        if opp_closed {
+        let mut opp_b = b;
+        opp_b.turn = b.turn.opponent();
+        if has_no_legal_move_for_any_dice(&opp_b) {
             return;
         }
         let skipped_player = b.turn;
@@ -709,7 +708,7 @@ impl WasmEngine {
         self.last_turn = Some(LastTurnDto {
             player: skipped_player,
             dice: None,
-            label: "PASS auto (plateau fermé)".to_string(),
+            label: "PASS auto (aucun coup possible)".to_string(),
             moves: Vec::new(),
         });
     }
