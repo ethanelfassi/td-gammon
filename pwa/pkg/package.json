@@ -1,0 +1,15 @@
+{
+  "name": "backgammon-wasm",
+  "type": "module",
+  "version": "0.1.0",
+  "files": [
+    "backgammon_wasm_bg.wasm",
+    "backgammon_wasm.js",
+    "backgammon_wasm.d.ts"
+  ],
+  "main": "backgammon_wasm.js",
+  "types": "backgammon_wasm.d.ts",
+  "sideEffects": [
+    "./snippets/*"
+  ]
+}

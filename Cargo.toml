@@ -1,0 +1,7 @@
+[workspace]
+members = [
+    "crates/backgammon-core",
+    "crates/backgammon-py",
+    "crates/backgammon-wasm",
+]
+resolver = "2"

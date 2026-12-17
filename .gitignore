@@ -1,0 +1,15 @@
+target/
+.venv/
+__pycache__/
+*.py[cod]
+*.pyd
+*.so
+*.dll
+*.pdb
+.pytest_cache/
+dist/
+*.egg-info/
+checkpoints/
+runs/
+games/
+.DS_Store

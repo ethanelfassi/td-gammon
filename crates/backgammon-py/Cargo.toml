@@ -1,0 +1,13 @@
+[package]
+name = "backgammon-py"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "_core"
+crate-type = ["cdylib"]
+
+[dependencies]
+backgammon-core = { path = "../backgammon-core" }
+pyo3 = "0.22"
+numpy = "0.22"

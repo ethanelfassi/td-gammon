@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Backgammon AI — Simulateur</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="dot"></span>
+      <h1>Backgammon AI</h1>
+      <span class="badge">Rust Core + PyO3</span>
+    </div>
+    <div class="controls-bar">
+      <select id="modeSelect">
+        <option value="human_vs_bot">Humain vs Bot</option>
+        <option value="bot_vs_bot">Bot vs Bot</option>
+        <option value="human_vs_human">Humain vs Humain</option>
+      </select>
+      <select id="whiteAgent">
+        <option value="human">Blanc: Humain</option>
+        <option value="td_gammon_2ply">Blanc: TD-Gammon (2-ply)</option>
+        <option value="td_gammon">Blanc: TD-Gammon (1-ply)</option>
+        <option value="heuristic">Blanc: Heuristique</option>
+        <option value="random">Blanc: Random</option>
+      </select>
+      <select id="blackAgent">
+        <option value="heuristic" selected>Noir: Heuristique</option>
+        <option value="td_gammon_2ply">Noir: TD-Gammon (2-ply)</option>
+        <option value="td_gammon">Noir: TD-Gammon (1-ply)</option>
+        <option value="random">Noir: Random</option>
+        <option value="human">Noir: Humain</option>
+      </select>
+      <input id="seedInput" type="number" value="42" min="0" title="Seed RNG" />
+      <button id="newGameBtn" class="btn primary">Nouvelle partie</button>
+      <button id="saveGameBtn" class="btn">Sauvegarder</button>
+      <button id="historyBtn" class="btn">Historique</button>
+      <button id="jsonModalBtn" class="btn">JSON</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="board-panel">
+      <div class="status-strip">
+        <div class="player-pill white" id="whitePill">
+          <span class="checker-icon white-icon"></span>
+          <span>Blancs</span>
+          <strong id="whitePips">167 pips</strong>
+          <span class="off-count" id="whiteOff">Off: 0</span>
+        </div>
+        <div class="turn-banner" id="turnBanner">Tour des Blancs</div>
+        <div class="player-pill black" id="blackPill">
+          <span class="checker-icon black-icon"></span>
+          <span>Noirs</span>
+          <strong id="blackPips">167 pips</strong>
+          <span class="off-count" id="blackOff">Off: 0</span>
+        </div>
+      </div>
+
+      <div id="evalBarWrap" class="eval-bar-wrap hidden">
+        <div class="eval-bar-track">
+          <div id="evalBarWhite" class="eval-bar-white" style="width: 50%"></div>
+        </div>
+        <span id="evalLabel" class="eval-bar-label">Éval IA : 50.0%</span>
+      </div>
+
+      <div class="canvas-wrap">
+        <canvas id="boardCanvas" width="960" height="600"></canvas>
+      </div>
+
+      <div id="reviewControls" class="review-controls hidden">
+        <div class="review-nav-row">
+          <button id="exitReviewBtn" class="btn">← Retour au jeu</button>
+          <span id="reviewTitle" class="review-title">Revue de partie</span>
+          <div class="review-nav-btns">
+            <button id="revFirstBtn" class="btn" title="Début">⏮</button>
+            <button id="revPrevBtn" class="btn" title="Précédent (←)">◀</button>
+            <span id="revCounter" class="rev-counter">0 / 0</span>
+            <button id="revNextBtn" class="btn" title="Suivant (→)">▶</button>
+            <button id="revLastBtn" class="btn" title="Fin">⏭</button>
+          </div>
+        </div>
+        <input id="reviewSlider" type="range" min="0" max="0" value="0" class="review-slider" />
+        <canvas id="evalGraphCanvas" width="960" height="86" class="eval-graph-canvas"></canvas>
+      </div>
+
+      <div id="reviewSummary" class="review-summary hidden"></div>
+
+      <div class="action-bar" id="playActionBar">
+        <div class="dice-box" id="diceBox">
+          <span class="dice-placeholder">Lancez les dés pour jouer</span>
+        </div>
+        <div class="action-buttons">
+          <button id="rollBtn" class="btn primary">Lancer les dés</button>
+          <button id="confirmTurnBtn" class="btn accent" disabled>Confirmer le coup</button>
+          <button id="undoStepBtn" class="btn" disabled>Annuler coup</button>
+          <button id="botStepBtn" class="btn">Coup Bot (1 tour)</button>
+          <button id="autoPlayBtn" class="btn accent">Auto-Play: OFF</button>
+          <label class="speed-label">
+            Vitesse
+            <input id="speedSlider" type="range" min="80" max="1000" value="350" />
+          </label>
+        </div>
+      </div>
+      <div id="lastMoveBar" class="last-move-bar hidden"></div>
+      <div id="analysisBar" class="analysis-bar hidden"></div>
+    </section>
+
+    <aside class="side-panel">
+      <div class="panel-header">
+        <h2 id="sidePanelTitle">Coups légaux</h2>
+        <span id="legalCount" class="count-pill">0</span>
+      </div>
+      <p class="hint" id="boardHint">
+        Cliquez sur un pion de départ sur le plateau puis sur sa destination en surbrillance, ou choisissez un coup ci-dessous.
+      </p>
+      <div id="filterBadge" class="filter-badge hidden">
+        <span>Filtre actif : <strong id="filterLabel"></strong></span>
+        <button id="clearFilterBtn" class="btn-mini">✕</button>
+      </div>
+      <div id="legalList" class="legal-list"></div>
+    </aside>
+  </main>
+
+  <dialog id="historyDialog" class="modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Historique des parties</h3>
+        <button id="closeHistoryBtn" class="btn-mini">✕</button>
+      </div>
+      <div id="historyStatus" class="hint"></div>
+      <div id="historyList" class="history-list"></div>
+    </div>
+  </dialog>
+
+  <dialog id="jsonDialog" class="modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Import / Export JSON</h3>
+        <button id="closeModalBtn" class="btn-mini">✕</button>
+      </div>
+      <div class="modal-tabs">
+        <button id="tabPosition" class="btn active">Position</button>
+        <button id="tabGame" class="btn">Partie complète</button>
+      </div>
+      <textarea id="jsonTextarea" rows="14" spellcheck="false"></textarea>
+      <div class="modal-actions">
+        <button id="refreshExportBtn" class="btn">Exporter l'état actuel</button>
+        <button id="copyJsonBtn" class="btn">Copier</button>
+        <button id="importJsonBtn" class="btn primary">Importer ce JSON</button>
+      </div>
+      <div id="jsonError" class="json-error"></div>
+    </div>
+  </dialog>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

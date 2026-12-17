@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Backgammon" />
+  <meta name="theme-color" content="#0f131a" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./assets/icon.svg" />
+  <title>Backgammon AI</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Compact Status -->
+    <header class="app-header">
+      <div class="player-strip">
+        <div class="p-pill" id="blackPill">
+          <span class="p-dot black"></span>
+          <span id="blackName">Noirs</span>
+          <strong id="blackPips">167</strong>
+          <span class="p-off" id="blackOff">0/15</span>
+        </div>
+        <div class="turn-chip" id="turnChip">Prêt</div>
+        <div class="p-pill" id="whitePill">
+          <span class="p-dot white"></span>
+          <span id="whiteName">Blancs</span>
+          <strong id="whitePips">167</strong>
+          <span class="p-off" id="whiteOff">0/15</span>
+        </div>
+      </div>
+
+      <div id="evalBarWrap" class="eval-bar-wrap">
+        <div class="eval-bar-track">
+          <div id="evalBarWhite" class="eval-bar-white" style="width: 50%"></div>
+        </div>
+        <span id="evalLabel" class="eval-bar-label">50.0%</span>
+      </div>
+    </header>
+
+    <!-- Main Content Views -->
+    <main class="views-container">
+      <!-- PLAY + REVIEW SHARED BOARD VIEW -->
+      <section id="boardView" class="view active">
+        <div class="board-stage">
+          <canvas id="boardCanvas"></canvas>
+        </div>
+
+        <!-- Coach / Last Turn Banner -->
+        <div id="coachBanner" class="coach-banner hidden"></div>
+
+        <!-- Play Dock -->
+        <div id="playDock" class="action-dock">
+          <button id="newGameBtn" class="dock-btn secondary" title="Nouvelle partie">Nouveau</button>
+          <button id="undoBtn" class="dock-btn secondary" disabled>Annuler</button>
+          <button id="rollBtn" class="dock-btn primary">Lancer</button>
+          <button id="confirmBtn" class="dock-btn confirm hidden" disabled>Confirmer</button>
+        </div>
+
+        <!-- Review Dock (shown in Review mode) -->
+        <div id="reviewDock" class="review-dock hidden">
+          <div class="review-nav">
+            <button id="exitReviewBtn" class="dock-btn secondary">← Jeu</button>
+            <button id="revFirstBtn" class="dock-btn secondary">⏮</button>
+            <button id="revPrevBtn" class="dock-btn secondary">◀</button>
+            <span id="revCounter" class="rev-counter">1/1</span>
+            <button id="revNextBtn" class="dock-btn secondary">▶</button>
+            <button id="revLastBtn" class="dock-btn secondary">⏭</button>
+          </div>
+          <input id="reviewSlider" type="range" min="0" max="0" value="0" class="review-slider" />
+          <canvas id="evalGraphCanvas" width="720" height="72" class="eval-graph-canvas"></canvas>
+          <div id="reviewSummary" class="review-summary"></div>
+          <div id="topMovesList" class="top-moves-list"></div>
+        </div>
+      </section>
+
+      <!-- HISTORY VIEW -->
+      <section id="historyView" class="view">
+        <div class="section-head">
+          <h2>Historique des parties</h2>
+          <button id="saveCurrentBtn" class="dock-btn secondary">Sauver en cours</button>
+        </div>
+        <p id="historyEmpty" class="muted-msg">Aucune partie sauvegardée pour l'instant.</p>
+        <div id="historyList" class="history-list"></div>
+      </section>
+
+      <!-- SETTINGS VIEW -->
+      <section id="settingsView" class="view">
+        <div class="section-head">
+          <h2>Réglages</h2>
+        </div>
+        <div class="settings-card">
+          <label class="setting-row">
+            <span>Niveau du Bot</span>
+            <select id="botLevelSelect">
+              <option value="td_gammon_2ply" selected>Maître (TD-Gammon 2-ply)</option>
+              <option value="td_gammon">Avancé (TD-Gammon 1-ply)</option>
+              <option value="heuristic">Intermédiaire (Heuristique)</option>
+              <option value="random">Débutant (Aléatoire)</option>
+            </select>
+          </label>
+          <label class="setting-row">
+            <span>Votre couleur</span>
+            <select id="humanColorSelect">
+              <option value="white" selected>Blancs (bas → sortie)</option>
+              <option value="black">Noirs</option>
+            </select>
+          </label>
+          <label class="setting-row toggle">
+            <span>Barre d'évaluation (Chess.com)</span>
+            <input id="toggleEvalBar" type="checkbox" checked />
+          </label>
+          <label class="setting-row toggle">
+            <span>Coach en direct (Blunders)</span>
+            <input id="toggleCoach" type="checkbox" checked />
+          </label>
+          <label class="setting-row toggle">
+            <span>Confirmation manuelle du coup</span>
+            <input id="toggleManualConfirm" type="checkbox" checked />
+          </label>
+          <label class="setting-row toggle">
+            <span>Effets sonores</span>
+            <input id="toggleSound" type="checkbox" checked />
+          </label>
+        </div>
+        <p class="muted-msg" id="wasmStatus">Chargement du moteur WASM...</p>
+      </section>
+    </main>
+
+    <!-- Bottom Tab Bar (iOS / Chess.com style) -->
+    <nav class="tab-bar">
+      <button class="tab-btn active" data-tab="boardView">
+        <span class="tab-ico">♟</span>
+        <span>Jouer</span>
+      </button>
+      <button class="tab-btn" data-tab="historyView">
+        <span class="tab-ico">🕘</span>
+        <span>Historique</span>
+      </button>
+      <button class="tab-btn" data-tab="settingsView">
+        <span class="tab-ico">⚙</span>
+        <span>Réglages</span>
+      </button>
+    </nav>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
