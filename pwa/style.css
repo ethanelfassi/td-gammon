@@ -456,6 +456,31 @@ html, body {
   font-size: 1.15rem;
 }
 
+@media (max-width: 640px) {
+  .app-header {
+    padding: 5px 8px 4px;
+    gap: 4px;
+  }
+  .views-container {
+    padding: 4px 2px;
+  }
+  .action-dock {
+    padding: 4px 6px 2px;
+  }
+  .dock-btn {
+    padding: 10px 8px;
+    font-size: 0.85rem;
+  }
+}
+
+@media (max-width: 640px) and (orientation: portrait) {
+  #boardCanvas {
+    aspect-ratio: 400 / 520;
+    max-height: 68dvh;
+    width: 100%;
+  }
+}
+
 .hidden {
   display: none !important;
 }

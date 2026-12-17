@@ -6,16 +6,41 @@ const SETTINGS_KEY = "bg_pwa_settings_v1";
 const canvas = document.getElementById("boardCanvas");
 const ctx = canvas.getContext("2d");
 
-// Logical board coordinate system (16:10)
-const W = 800;
-const H = 500;
-const MARGIN = 18;
-const TRAY_W = 54;
-const BAR_W = 38;
-const PLAY_W = W - MARGIN * 2 - TRAY_W - BAR_W;
-const PT_W = PLAY_W / 12;
-const PT_H = 192;
-const CHECKER_R = 16.5;
+// Logical board coordinate system (adapts to mobile portrait vs landscape/desktop)
+let W = 800;
+let H = 500;
+let MARGIN = 16;
+let TRAY_W = 48;
+let BAR_W = 36;
+let PLAY_W = W - MARGIN * 2 - TRAY_W - BAR_W;
+let PT_W = PLAY_W / 12;
+let PT_H = 195;
+let CHECKER_R = 17.5;
+
+function updateLayout() {
+  const portrait = window.innerWidth <= 640 && window.innerHeight > window.innerWidth;
+  if (portrait) {
+    W = 400;
+    H = 520;
+    MARGIN = 8;
+    TRAY_W = 28;
+    BAR_W = 24;
+    PT_H = 212;
+    PLAY_W = W - MARGIN * 2 - TRAY_W - BAR_W;
+    PT_W = PLAY_W / 12;
+    CHECKER_R = Math.min(PT_W * 0.46, 12.8);
+  } else {
+    W = 800;
+    H = 500;
+    MARGIN = 16;
+    TRAY_W = 48;
+    BAR_W = 36;
+    PT_H = 195;
+    PLAY_W = W - MARGIN * 2 - TRAY_W - BAR_W;
+    PT_W = PLAY_W / 12;
+    CHECKER_R = 17.5;
+  }
+}
 
 let engine = null;
 let gameState = null;
@@ -154,6 +179,7 @@ function saveCurrentGameToHistory() {
 
 // ==================== Canvas Geometry & Retina Sizing ====================
 function resizeCanvas() {
+  updateLayout();
   const rect = canvas.getBoundingClientRect();
   const dpr = Math.min(window.devicePixelRatio || 1, 3);
   const targetW = Math.max(320, Math.round(rect.width * dpr));
@@ -476,8 +502,9 @@ function drawBoard() {
     const baseX = isRightSide
       ? MARGIN + 6 * PT_W + BAR_W + 3 * PT_W
       : MARGIN + 3 * PT_W;
-    drawDie(baseX - 24, H / 2, diceToDraw[0], scale);
-    drawDie(baseX + 24, H / 2, diceToDraw[1], scale);
+    const dieOffset = W < 500 ? 18 : 24;
+    drawDie(baseX - dieOffset, H / 2, diceToDraw[0], scale);
+    drawDie(baseX + dieOffset, H / 2, diceToDraw[1], scale);
   }
 
   if (animOverlay && animOverlay.flying) {
@@ -531,8 +558,8 @@ function drawChecker(x, y, isWhite, countLabel, isSelected = false) {
 }
 
 function drawDie(cx, cy, val, scale = 1.0) {
-  const s = 34 * scale;
-  const r = 6 * scale;
+  const s = (W < 500 ? 27 : 34) * scale;
+  const r = (W < 500 ? 5 : 6) * scale;
   const x = cx - s / 2;
   const y = cy - s / 2;
 
@@ -570,13 +597,14 @@ function drawDie(cx, cy, val, scale = 1.0) {
 }
 
 function drawBorneOffStack(x, startY, count, isWhite, dir) {
+  const bw = Math.min(TRAY_W - 8, 32);
   for (let i = 0; i < count; i++) {
     const y = startY + dir * (i * 10 + 5);
     ctx.fillStyle = isWhite ? "#f8fafc" : "#151a24";
     ctx.strokeStyle = isWhite ? "#1e293b" : "#94a3b8";
     ctx.lineWidth = 1.2;
-    ctx.fillRect(x - 16, y - 4, 32, 7.5);
-    ctx.strokeRect(x - 16, y - 4, 32, 7.5);
+    ctx.fillRect(x - bw / 2, y - 4, bw, 7.5);
+    ctx.strokeRect(x - bw / 2, y - 4, bw, 7.5);
   }
 }
 
@@ -752,7 +780,15 @@ function renderUI() {
   }
 
   const coach = document.getElementById("coachBanner");
-  if (settings.coach && gameState.last_analysis) {
+  const isPassTurn =
+    gameState.dice &&
+    !gameState.is_bot_turn &&
+    (gameState.legal_turns || []).length === 1 &&
+    gameState.legal_turns[0].moves.length === 0;
+  if (isPassTurn) {
+    coach.className = "coach-banner inaccuracy";
+    coach.textContent = `Aucun coup possible avec [${gameState.dice.join(", ")}] — tour passé`;
+  } else if (settings.coach && gameState.last_analysis) {
     const a = gameState.last_analysis;
     coach.className = `coach-banner ${a.grade}`;
     coach.textContent =
@@ -818,28 +854,30 @@ async function runBotTurnWithCooldown() {
   botBusy = true;
   renderUI();
   try {
-    await sleep(360);
-    if (!gameState || gameState.is_over || !gameState.is_bot_turn) return;
-    gameState = JSON.parse(engine.roll_dice());
-    showLastTurnArrows = false;
-    await animateDiceRoll(gameState.dice);
-    renderUI();
+    while (gameState && gameState.is_bot_turn && !gameState.is_over) {
+      await sleep(360);
+      if (!gameState || gameState.is_over || !gameState.is_bot_turn) break;
+      gameState = JSON.parse(engine.roll_dice());
+      showLastTurnArrows = false;
+      await animateDiceRoll(gameState.dice);
+      renderUI();
 
-    await sleep(520);
-    if (!gameState || gameState.is_over || !gameState.is_bot_turn) return;
-    const prevBoard = { points: [...gameState.points], bar: [...gameState.bar], borne_off: [...gameState.borne_off] };
-    const nextState = JSON.parse(engine.apply_bot_step());
-    if (nextState.last_turn && nextState.last_turn.moves.length > 0 && !nextState.last_turn.label.startsWith("PASS auto")) {
-      await animateMoveSequence(prevBoard, nextState.last_turn.player, nextState.last_turn.moves, 165);
+      await sleep(520);
+      if (!gameState || gameState.is_over || !gameState.is_bot_turn) break;
+      const prevBoard = { points: [...gameState.points], bar: [...gameState.bar], borne_off: [...gameState.borne_off] };
+      const nextState = JSON.parse(engine.apply_bot_step());
+      if (nextState.last_turn && nextState.last_turn.moves.length > 0 && !nextState.last_turn.label.startsWith("PASS auto")) {
+        await animateMoveSequence(prevBoard, nextState.last_turn.player, nextState.last_turn.moves, 165);
+      }
+      gameState = nextState;
+      showLastTurnArrows = true;
+      autoSelectBarIfNeeded();
+      if (gameState.is_over) {
+        playWinChime();
+        saveCurrentGameToHistory();
+      }
+      renderUI();
     }
-    gameState = nextState;
-    showLastTurnArrows = true;
-    autoSelectBarIfNeeded();
-    if (gameState.is_over) {
-      playWinChime();
-      saveCurrentGameToHistory();
-    }
-    renderUI();
   } finally {
     botBusy = false;
     renderUI();
@@ -959,7 +997,13 @@ document.getElementById("rollBtn").addEventListener("click", async () => {
   await animateDiceRoll(gameState.dice);
   const turns = gameState.legal_turns || [];
   if (turns.length === 1 && turns[0].moves.length === 0) {
-    readyTurnIndex = turns[0].index;
+    const coach = document.getElementById("coachBanner");
+    coach.className = "coach-banner inaccuracy";
+    coach.textContent = `Aucun coup possible avec [${gameState.dice.join(", ")}] — tour passé`;
+    renderUI();
+    await sleep(850);
+    await submitHumanTurn(turns[0].index);
+    return;
   }
   autoSelectBarIfNeeded();
   renderUI();
