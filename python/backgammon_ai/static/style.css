@@ -636,6 +636,35 @@ dialog.modal::backdrop {
   gap: 8px;
 }
 
+.luck-global-card {
+  grid-column: 1 / -1;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 9px 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.84rem;
+}
+
+.luck-pos {
+  color: #6ee7b7;
+  font-weight: 700;
+}
+
+.luck-neg {
+  color: #fca5a5;
+  font-weight: 700;
+}
+
+.luck-neutral {
+  color: var(--muted);
+  font-weight: 600;
+}
+
 .history-list {
   display: flex;
   flex-direction: column;

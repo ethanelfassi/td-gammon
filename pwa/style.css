@@ -308,6 +308,35 @@ html, body {
   color: #6ee7b7;
 }
 
+.luck-global-card {
+  grid-column: 1 / -1;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.78rem;
+}
+
+.luck-pos {
+  color: #6ee7b7;
+  font-weight: 700;
+}
+
+.luck-neg {
+  color: #fca5a5;
+  font-weight: 700;
+}
+
+.luck-neutral {
+  color: var(--muted);
+  font-weight: 600;
+}
+
 .top-moves-list {
   display: flex;
   flex-direction: column;

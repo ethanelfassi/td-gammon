@@ -1076,6 +1076,13 @@ function drawEvalGraph() {
   gCtx.stroke();
 }
 
+function luckVerdict(netAbs) {
+  if (netAbs < 0.25) return "Dés équilibrés";
+  if (netAbs < 0.8) return "Légèrement chanceux";
+  if (netAbs < 1.6) return "Chanceux";
+  return "Très chanceux";
+}
+
 function renderReviewSummary() {
   const box = document.getElementById("reviewSummary");
   const sm = reviewState.analysis.summary;
@@ -1086,17 +1093,34 @@ function renderReviewSummary() {
   ].forEach(({ key, label }) => {
     const s = sm[key];
     const acc = s.accuracy_pct !== null ? `${s.accuracy_pct.toFixed(1)}%` : "N/A";
-    const luck = s.total_luck !== null && s.total_luck !== undefined
-      ? `${s.total_luck >= 0 ? "+" : ""}${s.total_luck.toFixed(2)}`
-      : "N/A";
+    const hasLuck = s.total_luck !== null && s.total_luck !== undefined;
+    const luck = hasLuck ? `${s.total_luck >= 0 ? "+" : ""}${s.total_luck.toFixed(2)}` : "N/A";
+    const luckCls = !hasLuck ? "luck-neutral" : s.total_luck >= 0 ? "luck-pos" : "luck-neg";
     const card = document.createElement("div");
     card.className = "summary-card";
     card.innerHTML = `
       <div class="summary-head"><span>${label}</span><span class="acc-badge">${acc}</span></div>
-      <div class="history-sub">Chance ${luck} · Blunders ${s.blunder} · Impréc ${s.inaccuracy}</div>
+      <div class="history-sub">Chance tot. : <span class="${luckCls}">${luck} eq</span> · Blunders ${s.blunder} · Impréc ${s.inaccuracy}</div>
     `;
     box.appendChild(card);
   });
+
+  if (sm.white.total_luck !== null && sm.white.total_luck !== undefined && sm.black.total_luck !== null && sm.black.total_luck !== undefined) {
+    const lw = sm.white.total_luck;
+    const lb = sm.black.total_luck;
+    const net = lw - lb;
+    const absNet = Math.abs(net);
+    const verdict = luckVerdict(absNet);
+    const who = absNet < 0.25 ? "" : net > 0 ? "Blancs " : "Noirs ";
+    const netStr = `${net >= 0 ? "+" : ""}${net.toFixed(2)} eq`;
+    const gCard = document.createElement("div");
+    gCard.className = "luck-global-card";
+    gCard.innerHTML = `
+      <span><strong>Chance globale :</strong> ${who}${verdict} (${netStr})</span>
+      <span class="history-sub">B ${lw >= 0 ? "+" : ""}${lw.toFixed(2)} · N ${lb >= 0 ? "+" : ""}${lb.toFixed(2)}</span>
+    `;
+    box.appendChild(gCard);
+  }
 }
 
 function renderReviewUI() {
